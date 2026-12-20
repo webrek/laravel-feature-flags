@@ -186,20 +186,41 @@ no CDN) and lives at `/feature-flags` by default.
 ```php
 // config/feature-flags.php
 'dashboard' => [
-    'enabled' => env('FEATURE_FLAGS_DASHBOARD', true),
+    'enabled' => env('FEATURE_FLAGS_DASHBOARD', false),
     'path' => 'feature-flags',
     'middleware' => ['web'],
 ],
 ```
 
-> The dashboard controls your flags, so protect it. Add authentication/authorization middleware
-> (for example, `['web', 'auth', 'can:manage-features']`) and, in production,
-> restrict who can access it. It manages the active store, so use the database
-> store. Publish the views to customize them:
+The dashboard is disabled by default. Set `FEATURE_FLAGS_DASHBOARD=true` to opt
+in and define the `manage-features` gate in your application for administrators:
+
+```php
+Gate::define('manage-features', fn (User $user): bool => $user->is_admin);
+```
+
+Every dashboard route requires an authenticated user and this gate, even if a
+previously published configuration contains only `['web']`. An undefined gate,
+a guest, or an unauthorized user receives HTTP 403. Your configured middleware
+runs in addition to these checks. Use the database store for persistent changes.
+
+**Upgrading:** review your published `config/feature-flags.php`, disable the
+dashboard unless it is needed, define the administrator gate, and clear/rebuild
+Laravel's route and configuration caches when deploying the update. Re-publish
+customized views only after reviewing your changes. To publish the views:
 
 ```bash
 php artisan vendor:publish --tag=feature-flags-views
 ```
+
+## Resolution cache and workers
+
+The manager is scoped to a Laravel request or queue job. Its resolution cache
+is cleared when Laravel resets that scope, so a new lifecycle observes changes
+made by another worker. Within one lifecycle, call `Features::flushCache()` if
+you change a scope's attributes or definitions outside the manager. Restart
+long-running workers when deploying the update; do not retain a scoped manager
+inside an application singleton.
 
 ## Requirements
 

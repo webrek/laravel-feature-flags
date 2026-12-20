@@ -4,6 +4,17 @@ All notable changes to `webrek/laravel-feature-flags` are documented here. The
 format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and the
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Disable the dashboard by default and require an authenticated user with the
+  `manage-features` ability on every administrative route, including applications
+  using an older published middleware configuration.
+- Scope the feature manager and its resolution cache to the Laravel request/job
+  lifecycle instead of retaining decisions in a worker singleton.
+- Add regression coverage for dashboard authorization and lifecycle invalidation.
+
 ## [1.2.0] - 2026-06-16
 
 ### Added
