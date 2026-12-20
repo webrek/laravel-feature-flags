@@ -3,12 +3,21 @@
 namespace Webrek\FeatureFlags\Tests\Feature;
 
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Webrek\FeatureFlags\FeatureManager;
+use Webrek\FeatureFlags\Tests\Support\User;
 use Webrek\FeatureFlags\Tests\TestCase;
 
 class DashboardTest extends TestCase
 {
+    protected function defineEnvironment($app): void
+    {
+        parent::defineEnvironment($app);
+
+        $app['config']->set('feature-flags.dashboard.enabled', true);
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -22,6 +31,9 @@ class DashboardTest extends TestCase
             $table->json('variants')->nullable();
             $table->timestamps();
         });
+
+        Gate::define('manage-features', fn (User $user): bool => $user->getKey() === 1);
+        $this->actingAs(new User(['id' => 1]));
     }
 
     private function manager(): FeatureManager
@@ -74,5 +86,41 @@ class DashboardTest extends TestCase
         $this->delete('/feature-flags/beta')->assertRedirect();
 
         $this->assertArrayNotHasKey('beta', $this->manager()->all());
+    }
+
+    public function test_every_dashboard_route_rejects_guests(): void
+    {
+        $this->app['auth']->forgetGuards();
+
+        $this->assertRoutesForbidden();
+    }
+
+    public function test_every_dashboard_route_rejects_non_administrators(): void
+    {
+        $this->actingAs(new User(['id' => 2]));
+
+        $this->assertRoutesForbidden();
+    }
+
+    public function test_an_undefined_gate_denies_authenticated_users(): void
+    {
+        // A fresh Gate has no manage-features definition, as on a new install.
+        Gate::swap(new \Illuminate\Auth\Access\Gate($this->app, fn () => new User(['id' => 1])));
+
+        $this->assertRoutesForbidden();
+    }
+
+    private function assertRoutesForbidden(): void
+    {
+        $this->manager()->create('beta');
+
+        $this->get('/feature-flags')->assertForbidden();
+        $this->post('/feature-flags', ['name' => 'unauthorized'])->assertForbidden();
+        $this->post('/feature-flags/beta/toggle')->assertForbidden();
+        $this->post('/feature-flags/beta/rollout', ['rollout' => 0])->assertForbidden();
+        $this->delete('/feature-flags/beta')->assertForbidden();
+
+        $this->assertTrue($this->manager()->all()['beta']->active);
+        $this->assertArrayNotHasKey('unauthorized', $this->manager()->all());
     }
 }

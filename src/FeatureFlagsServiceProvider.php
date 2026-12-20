@@ -13,6 +13,7 @@ use Webrek\FeatureFlags\Console\ListFeaturesCommand;
 use Webrek\FeatureFlags\Console\RolloutFeatureCommand;
 use Webrek\FeatureFlags\Contracts\Store;
 use Webrek\FeatureFlags\Http\DashboardController;
+use Webrek\FeatureFlags\Http\Middleware\AuthorizeDashboard;
 use Webrek\FeatureFlags\Http\Middleware\EnsureFeatureIsActive;
 use Webrek\FeatureFlags\Stores\ArrayStore;
 use Webrek\FeatureFlags\Stores\DatabaseStore;
@@ -25,7 +26,7 @@ class FeatureFlagsServiceProvider extends ServiceProvider
 
         $this->app->singleton(Store::class, fn ($app): Store => $this->makeStore($app['config']->get('feature-flags', [])));
 
-        $this->app->singleton(FeatureManager::class, fn ($app): FeatureManager => new FeatureManager($app->make(Store::class)));
+        $this->app->scoped(FeatureManager::class, fn ($app): FeatureManager => new FeatureManager($app->make(Store::class)));
     }
 
     public function boot(): void
@@ -68,7 +69,7 @@ class FeatureFlagsServiceProvider extends ServiceProvider
             return;
         }
 
-        Route::middleware($dashboard['middleware'] ?? ['web'])
+        Route::middleware([...($dashboard['middleware'] ?? ['web']), AuthorizeDashboard::class])
             ->prefix($dashboard['path'] ?? 'feature-flags')
             ->group(function (Router $router): void {
                 $router->get('/', [DashboardController::class, 'index'])->name('feature-flags.dashboard');

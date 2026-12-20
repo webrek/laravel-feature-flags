@@ -43,13 +43,14 @@ return [
     |
     | A small web UI to toggle features, adjust rollout, and create or delete
     | flags at runtime. It manages the active store, so it is only useful with
-    | the database store. Protect it — anyone who reaches it controls your
-    | flags — by adding auth/authorization middleware here.
+    | the database store. Enable it explicitly and define the manage-features
+    | gate for administrators. Authentication and this gate are always checked,
+    | in addition to the middleware configured here.
     |
     */
 
     'dashboard' => [
-        'enabled' => env('FEATURE_FLAGS_DASHBOARD', true),
+        'enabled' => env('FEATURE_FLAGS_DASHBOARD', false),
         'path' => 'feature-flags',
         'middleware' => ['web'],
     ],
